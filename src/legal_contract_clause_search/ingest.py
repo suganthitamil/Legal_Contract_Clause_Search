@@ -27,7 +27,10 @@ log = logging.getLogger(__name__)
 
 def collection_name(settings: Settings, chunker: str, embedder: str, prefix: str | None = None) -> str:
     base = prefix or settings.collection_name
-    suffix = "" if settings.contextual_headers else "-nohdr"
+    if not settings.contextual_headers:
+        suffix = "-nohdr"
+    else:
+        suffix = "" if settings.header_style == "type+path" else f"-{settings.header_style}hdr"
     return f"{base}__{chunker}{suffix}__{embedder}"
 
 
@@ -99,6 +102,9 @@ def ingest(settings: Settings, chunker_name: str | None = None, embedder_name: s
         **asdict(stats), "store": store.name, "chunker": chunker_name, "embedder": embedder_name,
         "dim": embedder.dim, "bm25_avg_len": bm25.avg_len if bm25 else None,
         "chunk_max_tokens": settings.chunk_max_tokens, "contextual_headers": settings.contextual_headers,
+        "header_style": settings.header_style,
+        # contracts a date filter will silently drop -> lets search report how many were left out
+        "undated_docs": {c.doc_id: c.contract_type for c in contracts if c.sign_date is None},
         "created": time.strftime("%Y-%m-%d %H:%M:%S"),
     })
     log.info("Done: %s", stats)

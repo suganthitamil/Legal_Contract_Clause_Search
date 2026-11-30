@@ -132,6 +132,8 @@ class Chunker(ABC):
                 section_path=span.section_path,
                 contract_type=contract.contract_type,
                 sign_date=contract.sign_date,
+                sign_date_end=contract.sign_date_end,
+                sign_date_precision=contract.sign_date_precision,
                 title=contract.title,
                 chunker=self.name,
                 token_count=n_tokens,
@@ -147,6 +149,10 @@ class Chunker(ABC):
         """
         if not self.settings.contextual_headers:
             return text
+        if self.settings.header_style == "path":
+            # only the heading trail: tells a continuation chunk which clause it belongs to,
+            # without the identical "X agreement" prefix on every chunk of a contract
+            return f"{section_path}\n{text}" if section_path else text
         header = f"{contract.contract_type} agreement"
         if section_path:
             header += f" | {section_path}"

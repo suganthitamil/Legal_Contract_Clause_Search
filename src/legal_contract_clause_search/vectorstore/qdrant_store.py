@@ -41,10 +41,13 @@ def build_filter(f: SearchFilters) -> qm.Filter | None:
     must: list[qm.Condition] = []
     if f.contract_types:
         must.append(qm.FieldCondition(key="contract_type", match=qm.MatchAny(any=f.contract_types)))
-    if f.signed_after or f.signed_before:
-        must.append(qm.FieldCondition(key="sign_date", range=qm.DatetimeRange(
-            gte=f.signed_after.isoformat() if f.signed_after else None,
-            lte=f.signed_before.isoformat() if f.signed_before else None)))
+    # "Could it be in the range?": a contract dated only "2015" is Jan 1 .. Dec 31 2015, so it
+    # matches signed_after=2015-06-01 (its END is after) and signed_before=2015-03-01 (its START is before).
+    # Contracts with no date have neither field -> excluded (counted by Retriever.excluded_undated).
+    if f.signed_after:
+        must.append(qm.FieldCondition(key="sign_date_end", range=qm.DatetimeRange(gte=f.signed_after.isoformat())))
+    if f.signed_before:
+        must.append(qm.FieldCondition(key="sign_date", range=qm.DatetimeRange(lte=f.signed_before.isoformat())))
     if f.doc_ids:
         must.append(qm.FieldCondition(key="doc_id", match=qm.MatchAny(any=f.doc_ids)))
     return qm.Filter(must=must) if must else None
@@ -85,6 +88,7 @@ class QdrantStore(VectorStore):
             warnings.simplefilter("ignore", UserWarning)
             self.client.create_payload_index(collection, "contract_type", qm.PayloadSchemaType.KEYWORD)
             self.client.create_payload_index(collection, "sign_date", qm.PayloadSchemaType.DATETIME)
+            self.client.create_payload_index(collection, "sign_date_end", qm.PayloadSchemaType.DATETIME)
             self.client.create_payload_index(collection, "doc_id", qm.PayloadSchemaType.KEYWORD)
 
     def upsert(self, collection: str, chunks: list[Chunk], dense, sparse: list[SparseVec] | None = None,

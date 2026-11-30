@@ -84,3 +84,22 @@ def load_gold(settings: Settings, doc_ids: set[str] | None = None) -> list[GoldI
             spans = sorted({(a["answer_start"], a["answer_start"] + len(a["text"])) for a in qa["answers"]})
             items.append(GoldItem(doc_id, m.group(1), spans))
     return items
+
+
+def load_negatives(settings: Settings, doc_ids: set[str] | None = None) -> list[tuple[str, str]]:
+    """(doc_id, category) pairs where the lawyers found NO such clause in the contract.
+
+    These are the "no answer" questions: asking for them should come back empty.
+    `load_gold` skips them, so without this the eval never tests the "not found" case.
+    """
+    payload = json.loads((settings.cuad_dir / "CUAD_v1.json").read_text(encoding="utf-8"))
+    out = []
+    for contract in payload["data"]:
+        doc_id = make_key(contract["title"])
+        if doc_ids is not None and doc_id not in doc_ids:
+            continue
+        for qa in contract["paragraphs"][0]["qas"]:
+            m = _CATEGORY.search(qa["question"])
+            if m and m.group(1) in CATEGORY_QUERIES and not qa["answers"]:
+                out.append((doc_id, m.group(1)))
+    return out

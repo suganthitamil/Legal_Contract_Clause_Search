@@ -31,6 +31,9 @@ def chunk_payload(chunk: Chunk) -> dict:
         "title": chunk.title,
         "contract_type": chunk.contract_type,
         "sign_date": chunk.sign_date.isoformat() if chunk.sign_date else None,   # ISO for range filters
+        # latest possible day: for partial dates ("[]/[]/2015") the range is the whole period
+        "sign_date_end": (chunk.sign_date_end or chunk.sign_date).isoformat() if chunk.sign_date else None,
+        "sign_date_precision": chunk.sign_date_precision,
         "section_path": chunk.section_path,
         "text": chunk.text,
         "char_start": chunk.char_start,

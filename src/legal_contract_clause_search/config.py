@@ -45,12 +45,20 @@ class Settings(BaseSettings):
     # Prefix "type | section path" to each chunk before embedding. Measured to HURT
     # retrieval with bge-small (hit@1 0.359 vs 0.438 without) -> off. See DECISIONS.md D5.
     contextual_headers: bool = False
+    # What the header contains when on:  "type+path" = "Distributor agreement | 6 Misc > 6.9 Governing Law"
+    #                                     "path"      = "6 Misc > 6.9 Governing Law"   (D5 follow-up test)
+    header_style: str = "type+path"
 
     # --- retrieval -------------------------------------------------------------
     search_mode: str = "hybrid"                  # dense | sparse | hybrid
     rerank: bool = True                          # used only if the reranker model is downloaded
     rerank_candidates: int = 20                  # retrieve this many, rerank, keep top_k
     reranker_model_name: str = "Xenova/ms-marco-MiniLM-L-6-v2"
+    # Abstention: drop reranked hits scoring below this, so "no such clause" can come back as an
+    # EMPTY result instead of 5 weak look-alikes. Only applies when reranking ran (RRF / hybrid
+    # scores are rank-based and can't be compared across queries). None = off.
+    # Value chosen from data: `lccs eval --stage abstention`, see DECISIONS.md D8.
+    min_rerank_score: float | None = None
 
     # --- generation (Phase 6) --------------------------------------------------
     anthropic_api_key: str | None = None         # or ANTHROPIC_API_KEY / `ant auth login`

@@ -14,7 +14,7 @@ embeddings.py        embed_documents()  -> dense vectors  vectorstore/qdrant_sto
 sparse.py            BM25Encoder        -> sparse vectors       │  filter + dense/sparse/hybrid (RRF)
 vectorstore/qdrant_store.py  create() + upsert()          rerank.py           (optional) cross-encoder
       │  points: vectors + payload                              │
-data/qdrant/  +  data/index_meta.json                     list[SearchHit]  ──► generation.py (optional)
+data/qdrant/  +  data/index_meta.json                     SearchResponse    ──► generation.py (optional)
                                                                               Claude answer + citations
 ```
 
@@ -73,18 +73,23 @@ Example body:
 
 ### B1. `api.py` → `search()`
 FastAPI validates the JSON into a `SearchRequest` (`model.py`) — bad input gets a 422
-error automatically. One `Retriever` is created at startup (`lifespan`).
+error automatically. `contract_types` is matched ignoring case ("license" → "License"); an unknown
+type is a 422 that lists the valid values, instead of an empty result. One `Retriever` is created at startup (`lifespan`).
 
-### B2. `retrieval.py` → `Retriever.search()`
+### B2. `retrieval.py` → `Retriever.query()` → `search()`
 1. `resolve_mode()`: `hybrid` by default (falls back to `dense` if the store has no BM25).
 2. How many candidates: `top_k`, or `rerank_candidates` (20) if reranking.
 3. Query vectors: `embed_query()` (dense) and `bm25.encode_query()` (sparse).
 4. `store.search(...)` (next step).
-5. Optional `reranker.rerank()` and `limit_per_contract()`.
+5. Optional `reranker.rerank()`, then the relevance threshold `MIN_RERANK_SCORE` (drops weak
+   look-alikes so "no such clause" comes back empty), then `limit_per_contract()`.
+6. `query()` adds `no_match`, a plain-words `reason`, and `excluded_undated` (contracts a date
+   filter left out because they have no sign date).
 
 ### B3. `vectorstore/qdrant_store.py` → `build_filter()` + `search()`
 - `build_filter()` turns the filters into Qdrant conditions:
-  `MatchAny(contract_type)`, `DatetimeRange(sign_date gte/lte)`, `MatchAny(doc_id)`.
+  `MatchAny(contract_type)`, `DatetimeRange(sign_date_end >= signed_after, sign_date <= signed_before)`,
+  `MatchAny(doc_id)`. A partly known date ("[]/[]/2015" → all of 2015) matches if it COULD be in range.
 - `hybrid`: two `Prefetch` searches (dense and sparse, each with the filter) fused with
   **Reciprocal Rank Fusion**.
 
@@ -92,7 +97,8 @@ error automatically. One `Retriever` is created at startup (`lifespan`).
 The cross-encoder reads (query, chunk) together, re-scores the 20 candidates, and the best `top_k` are kept.
 
 ### B5. Response
-`list[SearchHit]`: score, contract title/type/date, section path, clause text, char offsets.
+`SearchResponse`: `hits` (score, contract title/type/date + date precision, section path, clause text,
+char offsets), `no_match`, `reason`, `below_threshold`, `excluded_undated`.
 
 ---
 

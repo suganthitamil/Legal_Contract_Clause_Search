@@ -13,7 +13,10 @@ HOW WE JOIN JSON <-> CSV:
   Keeping ONLY lower-case letters and digits makes them identical -> all 510 match.
 """
 
+import calendar
 import json
+import re
+from dataclasses import dataclass
 from datetime import date, datetime
 from pathlib import Path
 
@@ -50,6 +53,8 @@ CONTRACT_TYPE_RULES = [
     ("strategic alliance", "Strategic Alliance"),
     ("joint venture", "Joint Venture"), ("joint filing", "Joint Venture"),
     ("non-compete", "Non-Compete"), ("non_compete", "Non-Compete"), ("noncompetition", "Non-Compete"),
+    ("non-competition", "Non-Compete"), ("non competition", "Non-Compete"),
+    ("non-disclosure", "NDA"), ("nondisclosure", "NDA"), ("confidentiality agreement", "NDA"),
     ("affiliate", "Affiliate"), ("franchise", "Franchise"), ("sponsorship", "Sponsorship"),
     ("endorsement", "Endorsement"), ("collaboration", "Collaboration"), ("cooperation", "Collaboration"),
     ("outsourcing", "Outsourcing"), ("consulting", "Consulting"), ("reseller", "Reseller"),
@@ -58,8 +63,29 @@ CONTRACT_TYPE_RULES = [
     ("supply", "Supply"), ("transportation", "Transportation"), ("promotion", "Promotion"),
     ("marketing", "Marketing"), ("agency", "Agency"), ("maintenance", "Maintenance"),
     ("intellectual property", "IP"), ("license", "License"), ("licensing", "License"),
-    ("service", "Service"),              # very general, so it goes LAST
+    ("service", "Service"), ("servicing", "Service"),   # very general, so they go LAST
 ]
+
+
+def contract_type_labels() -> list[str]:
+    """Every value the `contract_types` filter accepts (what GET /contract-types returns)."""
+    return sorted({label for _, label in CONTRACT_TYPE_RULES} | {"Other"})
+
+
+def normalize_contract_types(values: list[str]) -> list[str]:
+    """Map user input to the stored spelling, ignoring case: "license" -> "License".
+
+    An unknown value raises ValueError naming the valid ones, instead of silently
+    returning no results (a typo would otherwise look like "no such contracts").
+    """
+    by_lower = {label.lower(): label for label in contract_type_labels()}
+    out, unknown = [], []
+    for v in values:
+        label = by_lower.get(v.strip().lower())
+        (out if label else unknown).append(label or v)
+    if unknown:
+        raise ValueError(f"Unknown contract type(s) {unknown}. Valid values: {', '.join(by_lower.values())}")
+    return out
 
 
 def parse_contract_type(title: str) -> str:
@@ -86,7 +112,49 @@ def parse_date(raw) -> date | None:
                 return datetime.strptime(raw, "%m/%d/%y").date()
             except ValueError:
                 return None
-    # TODO (YOU DO): paste the rest of your Lesson 6 version here.
+
+
+@dataclass
+class SignDate:
+    """A sign date that may be only partly known.
+
+    CUAD writes unknown parts as "[]":  "[]/[]/2015" (year only), "09/[]/2019" (month + year).
+    `start`/`end` are the earliest/latest day it can be, so a date filter can still use it.
+    """
+    start: date | None = None
+    end: date | None = None
+    precision: str | None = None        # "day" | "month" | "year" | None (unknown)
+
+
+_PARTIAL = re.compile(r"^\s*(\d{1,2}|\[\])/(\d{1,2}|\[\])/(\d{4})\s*$")
+
+
+def parse_sign_date(raw) -> SignDate:
+    """Full dates via `parse_date`, plus CUAD's partial dates with "[]" blanks.
+
+    "5/8/14" -> day; "09/[]/2019" -> Sept 2019; "[]/[]/2015" -> year 2015.
+    "04/30/[]" (no year) or "[]/[]/20[]" (no full year) are too vague -> unknown.
+    "07/31/2000; 07/[]/2000" (two dates) -> the first one.
+    """
+    if not isinstance(raw, str):
+        return SignDate()
+    raw = raw.split(";")[0].strip()
+    if (d := parse_date(raw)) is not None:
+        return SignDate(d, d, "day")
+    m = _PARTIAL.match(raw)
+    if not m:
+        return SignDate()
+    month, day, year = m.group(1), m.group(2), int(m.group(3))
+    try:
+        if month != "[]" and day != "[]":
+            d = date(year, int(month), int(day))
+            return SignDate(d, d, "day")
+        if month != "[]":
+            mo = int(month)
+            return SignDate(date(year, mo, 1), date(year, mo, calendar.monthrange(year, mo)[1]), "month")
+        return SignDate(date(year, 1, 1), date(year, 12, 31), "year")
+    except ValueError:                     # e.g. month 13
+        return SignDate()
 
 
 def parse_parties(raw) -> list[str]:
@@ -108,7 +176,7 @@ def read_csv_metadata(csv_path: Path) -> dict[str, dict]:
     for _, row in df.iterrows():
         key = make_key(Path(row["Filename"]).stem)      # .stem drops ".pdf"
         metadata[key] = {
-            "sign_date": parse_date(row["Agreement Date-Answer"]),
+            "sign_date": parse_sign_date(row["Agreement Date-Answer"]),
             "parties": parse_parties(row["Parties-Answer"]),
         }
     return metadata
@@ -144,14 +212,16 @@ def load_cuad(settings: Settings) -> list[Contract]:
         meta = metadata.get(key)            # .get -> None if not found (no crash)
         if meta is None:
             print(f"WARNING: no CSV row for {raw['title']!r}")
-            meta = {"sign_date": None, "parties": []}
+            meta = {"sign_date": SignDate(), "parties": []}
 
         contracts.append(
             Contract(
                 doc_id=key,                 # stable: same input -> same id every run
                 title=raw["title"],
                 contract_type=parse_contract_type(raw["title"]),
-                sign_date=meta["sign_date"],
+                sign_date=meta["sign_date"].start,
+                sign_date_end=meta["sign_date"].end,
+                sign_date_precision=meta["sign_date"].precision,
                 parties=meta["parties"],
                 text=raw["text"],
             )
@@ -172,12 +242,16 @@ if __name__ == "__main__":
     assert parse_contract_type("Random Document") == "Other"
     assert parse_date("5/8/14") == date(2014, 5, 8)
     assert parse_date(float("nan")) is None
+    assert parse_sign_date("[]/[]/2015") == SignDate(date(2015, 1, 1), date(2015, 12, 31), "year")
+    assert parse_sign_date("04/30/[]") == SignDate()
     print("helper checks passed")
 
     contracts = load_cuad(Settings())
     print("contracts loaded:", len(contracts))                       # expect 510
     with_date = sum(c.sign_date is not None for c in contracts)
     print(f"with sign_date: {with_date} ({with_date / len(contracts):.0%})")
+    for prec in ("day", "month", "year", None):
+        print(f"  precision {prec}: {sum(c.sign_date_precision == prec for c in contracts)}")
     print(contracts[0].doc_id, "|", contracts[0].contract_type, "|", contracts[0].sign_date)
     print(contracts[0].parties)
 

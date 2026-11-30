@@ -48,6 +48,28 @@ def test_headings_detected():
     assert "7 NEW PRODUCTS" in labels
 
 
+def test_review_false_headings_are_rejected():
+    """Review issue #4: a wrapped sentence, a signature block and a cover label are not headings."""
+    text = ("1. TERM\n\n1.1 Duration. The term is five years.\n\n2. AFFILIATES\n\n"
+            "2.1 Binding. Affiliates of the Licensee shall be bound as to the\n"
+            "3 Months after notice the term ends.\n\n"
+            "IN WITNESS WHEREOF\n\nEXECUTION VERSION\n\nCONFIDENTIAL TREATMENT REQUESTED\n")
+    labels = [h.label for h in find_headings(text)]
+    assert labels == ["1 TERM", "1.1 Duration", "2 AFFILIATES", "2.1 Binding"]
+
+
+def test_untitled_numbered_clause_is_labelled_by_number():
+    # still a clause boundary, but the sentence must not become the section name
+    text = "3.1 Except as otherwise set forth in this Agreement, MD Anderson shall provide staff.\n"
+    assert [h.label for h in find_headings(text)] == ["3.1"]
+
+
+def test_running_page_header_is_not_a_heading():
+    page = "ACME - BETA SUPPLY\n\n1.1 Price. {}\n\n"
+    text = "".join(page.format(f"Clause {i} text.") for i in range(3))
+    assert "ACME - BETA SUPPLY" not in [h.label for h in find_headings(text)]
+
+
 @pytest.mark.parametrize("name", ["clause", "fixed", "sliding", "recursive"])
 def test_spans_are_exact_slices(contract, settings, name):
     for c in get_chunker(name, settings).chunk(contract):

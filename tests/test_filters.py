@@ -64,4 +64,35 @@ def test_chroma_where_clause():
     assert build_where(SearchFilters()) is None
     assert build_where(SearchFilters(contract_types=["License"])) == {"contract_type": {"$in": ["License"]}}
     w = build_where(SearchFilters(contract_types=["License"], signed_after=date(2015, 1, 2)))
-    assert w == {"$and": [{"contract_type": {"$in": ["License"]}}, {"sign_date_int": {"$gte": 20150102}}]}
+    # signed_after compares the LATEST possible date (partial dates match if they could be in range)
+    assert w == {"$and": [{"contract_type": {"$in": ["License"]}}, {"sign_date_end_int": {"$gte": 20150102}}]}
+
+
+def test_partial_date_matches_if_it_could_be_in_range():
+    """Review issue #5: a contract dated only '2015' must not vanish from a 2015-06-01 filter."""
+    s = QdrantStore(client=QdrantClient(":memory:"))
+    s.create("p", dim=4)
+    c = Chunk(chunk_id="y::x::0", doc_id="y", text="t", char_start=0, char_end=1, chunk_index=0, section_path=None,
+              contract_type="License", sign_date=date(2015, 1, 1), sign_date_end=date(2015, 12, 31),
+              sign_date_precision="year")
+    s.upsert("p", [c], np.ones((1, 4), np.float32))
+    hit = lambda f: _ids(s.search("p", f, 10, "dense", dense=np.ones(4)))
+    assert hit(SearchFilters(signed_after=date(2015, 6, 1))) == ["y"]
+    assert hit(SearchFilters(signed_before=date(2015, 3, 1))) == ["y"]
+    assert hit(SearchFilters(signed_after=date(2016, 1, 1))) == []
+
+
+def test_contract_type_is_case_insensitive_and_typos_are_rejected():
+    assert SearchFilters(contract_types=["license", " DISTRIBUTOR "]).contract_types == ["License", "Distributor"]
+    with pytest.raises(ValueError, match="Valid values"):
+        SearchFilters(contract_types=["Licence"])
+
+
+def test_parse_sign_date_partial_formats():
+    from legal_contract_clause_search.loaders.cuad import SignDate, parse_sign_date
+    assert parse_sign_date("5/8/14") == SignDate(date(2014, 5, 8), date(2014, 5, 8), "day")
+    assert parse_sign_date("09/[]/2019") == SignDate(date(2019, 9, 1), date(2019, 9, 30), "month")
+    assert parse_sign_date("[]/[]/2015").precision == "year"
+    assert parse_sign_date("07/31/2000; 07/[]/2000").start == date(2000, 7, 31)
+    assert parse_sign_date("[]/[]/20[]") == SignDate()
+    assert parse_sign_date(float("nan")) == SignDate()

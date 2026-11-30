@@ -63,6 +63,13 @@ def _date(value: Optional[str]) -> Optional[date]:
     return date.fromisoformat(value) if value else None
 
 
+def _fmt_date(h) -> str:
+    if h.sign_date is None:
+        return "no date"
+    p = h.sign_date_precision
+    return {"year": f"{h.sign_date:%Y} (year only)", "month": f"{h.sign_date:%Y-%m} (month only)"}.get(p, str(h.sign_date))
+
+
 @app.command()
 def search(query: str,
            type_: Optional[list[str]] = _TYPE, after: Optional[str] = _AFTER, before: Optional[str] = _BEFORE,
@@ -76,10 +83,14 @@ def search(query: str,
 
     s = _settings(vector_store=store)
     r = Retriever(s, chunker=chunker, embedder=embedder)
-    hits = r.search(_request(query, type_, _date(after), _date(before), top_k, mode, rerank, per_contract))
-    typer.echo(f"{len(hits)} hits from {r.collection} (mode={r.resolve_mode(mode)})\n")
+    res = r.query(_request(query, type_, _date(after), _date(before), top_k, mode, rerank, per_contract))
+    hits = res.hits
+    typer.echo(f"{len(hits)} hits from {r.collection} (mode={r.resolve_mode(mode)})")
+    if res.reason:
+        typer.echo(f"NOTE: {res.reason}")
+    typer.echo("")
     for i, h in enumerate(hits, 1):
-        typer.echo(f"[{i}] {h.score:.3f}  {h.contract_type} | {h.sign_date or 'no date'} | {h.title[:70]}")
+        typer.echo(f"[{i}] {h.score:.3f}  {h.contract_type} | {_fmt_date(h)} | {h.title[:70]}")
         typer.echo(f"     {h.section_path or '-'}")
         typer.echo("     " + " ".join(h.text.split())[:300] + "\n")
     r.close()
@@ -97,10 +108,10 @@ def answer(question: str,
 
     s = _settings()
     r = Retriever(s)
-    hits = r.search(_request(question, type_, _date(after), _date(before), top_k, mode, None, None))
+    found = r.query(_request(question, type_, _date(after), _date(before), top_k, mode, None, None))
     r.close()
     try:
-        res = generate(question, hits, s)
+        res = generate(question, found.hits, s, no_match_reason=found.reason)
     except GenerationError as e:
         typer.echo(f"Generation failed: {e}", err=True)
         raise typer.Exit(1)
@@ -118,12 +129,13 @@ def serve(host: str = "127.0.0.1", port: int = 8000, reload: bool = False):
 
 @app.command("eval")
 def evaluate(limit: int = typer.Option(50, help="Contracts in the evaluation sample"),
-             stage: str = typer.Option("all", help="chunkers|search|embedders|stores|all"),
-             k: int = typer.Option(10, help="Retrieve this many per query")):
-    """Run the evaluation experiments -> results/experiments.csv"""
+             stage: str = typer.Option("all", help="chunkers|search|embedders|stores|abstention|all"),
+             k: int = typer.Option(10, help="Retrieve this many per query"),
+             split: str = typer.Option("all", help="all | dev (choose settings) | test (report, held-out)")):
+    """Run the evaluation experiments -> results/eval_<stage>.csv"""
     from legal_contract_clause_search.eval.runner import run
 
-    run(_settings(), limit=limit, stage=stage, k=k)
+    run(_settings(), limit=limit, stage=stage, k=k, split=split)
 
 
 @app.command()

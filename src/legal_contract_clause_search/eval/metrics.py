@@ -58,3 +58,26 @@ def percentile(values: list[float], p: float) -> float:
 
 def mean(values: list[float]) -> float:
     return sum(values) / len(values) if values else 0.0
+
+
+def random_hit_at_k(n_chunks: int, n_relevant: int, k: int) -> float:
+    """Chance baseline: probability that k chunks picked at random include a relevant one."""
+    if n_relevant == 0:
+        return 0.0
+    if n_chunks <= k:
+        return 1.0
+    return 1.0 - math.comb(n_chunks - n_relevant, k) / math.comb(n_chunks, k)
+
+
+def bootstrap_ci(values: list[float], n: int = 1000, seed: int = 0, lo: float = 5, hi: float = 95) -> tuple[float, float]:
+    """Resample the per-question scores n times -> (5th, 95th) percentile of the mean.
+
+    Shows how much a metric could move with a different set of questions of the same size.
+    """
+    if not values:
+        return 0.0, 0.0
+    import random
+
+    rng = random.Random(seed)
+    means = sorted(sum(rng.choices(values, k=len(values))) / len(values) for _ in range(n))
+    return means[int(lo / 100 * n)], means[min(n - 1, int(hi / 100 * n))]

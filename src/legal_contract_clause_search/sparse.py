@@ -29,6 +29,11 @@ where why how all any both each few more most other some such no not only own sa
 can will just should would could may might must shall hereby herein hereof hereto hereunder thereof
 therein thereto such said per via etc
 """.split())
+# Standard stopword lists are built for news/web text. In contracts these words decide WHO has a
+# right or a duty ("shall NOT be liable" vs "shall be liable"), so keyword search must keep them.
+# Without this, both sentences tokenize to the same 4 words. See DECISIONS.md D6.
+LEGAL_KEEP = {"no", "not", "nor", "without", "shall", "may", "must", "only"}
+STOPWORDS -= LEGAL_KEEP
 
 # Naive suffix stripping so "terminate / termination / terminated" share one word id.
 _SUFFIXES = ("ifications", "ification", "ations", "ation", "ments", "ment", "ities", "ity",

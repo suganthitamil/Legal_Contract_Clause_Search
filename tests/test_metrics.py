@@ -37,3 +37,30 @@ def test_clause_integrity():
     gold = [(10, 20), (30, 60)]
     assert clause_integrity(gold, [(0, 25), (25, 50), (50, 80)]) == 0.5   # 2nd gold is split
     assert clause_integrity(gold, [(0, 100)]) == 1.0
+
+
+def test_random_baseline():
+    from legal_contract_clause_search.eval.metrics import random_hit_at_k
+    assert random_hit_at_k(10, 0, 5) == 0.0
+    assert random_hit_at_k(4, 1, 5) == 1.0
+    assert abs(random_hit_at_k(10, 1, 5) - 0.5) < 1e-9          # 5 of 10 picked -> 50% to include the 1 relevant
+
+
+def test_bootstrap_ci_brackets_the_mean():
+    from legal_contract_clause_search.eval.metrics import bootstrap_ci
+    lo, hi = bootstrap_ci([1.0] * 30 + [0.0] * 70)
+    assert lo < 0.3 < hi and hi - lo < 0.2
+    assert bootstrap_ci([1.0, 1.0]) == (1.0, 1.0)
+
+
+def test_continuation_stats():
+    from legal_contract_clause_search.eval.runner import continuation_stats
+    # doc a: "1 Term" split in 2 pieces, then "2 Fees";  doc b: unstructured
+    assert continuation_stats({"a": ["1 Term", "1 Term", "2 Fees"], "b": [None, None]}) == (1, 3, 2)
+
+
+def test_dev_test_split_is_disjoint_and_complete():
+    from legal_contract_clause_search.eval.runner import split_doc_ids
+    ids = {f"d{i}" for i in range(11)}
+    dev, test = split_doc_ids(ids, "dev"), split_doc_ids(ids, "test")
+    assert dev.isdisjoint(test) and dev | test == ids

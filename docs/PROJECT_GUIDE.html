@@ -1,0 +1,614 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clause Search Guide</title>
+<style>
+:root {
+  --bg: #fbfaf7; --surface: #ffffff; --surface-2: #f3f1ec; --text: #1d1d1b; --muted: #5f5d57;
+  --border: #e2ded5; --accent: #2f5d8a; --accent-soft: #e6eef6; --good: #2e7d4f; --good-soft: #e5f3ea;
+  --warn: #9a6200; --warn-soft: #fbf0db; --bad: #a23b3b; --code-bg: #f3f1ec;
+  --d-ingest: #2f5d8a; --d-query: #2e7d4f; --d-eval: #8a4f2f; --d-gen: #6b4a9a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161615; --surface: #1f1f1d; --surface-2: #2a2926; --text: #ecebe6; --muted: #a9a69e;
+    --border: #3a3935; --accent: #8db6e0; --accent-soft: #23303d; --good: #7cc79a; --good-soft: #1f3327;
+    --warn: #e5b45c; --warn-soft: #3a2f1b; --bad: #e08a8a; --code-bg: #2a2926;
+    --d-ingest: #8db6e0; --d-query: #7cc79a; --d-eval: #e0a07c; --d-gen: #b9a0e0;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #161615; --surface: #1f1f1d; --surface-2: #2a2926; --text: #ecebe6; --muted: #a9a69e;
+  --border: #3a3935; --accent: #8db6e0; --accent-soft: #23303d; --good: #7cc79a; --good-soft: #1f3327;
+  --warn: #e5b45c; --warn-soft: #3a2f1b; --bad: #e08a8a; --code-bg: #2a2926;
+  --d-ingest: #8db6e0; --d-query: #7cc79a; --d-eval: #e0a07c; --d-gen: #b9a0e0;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--text);
+  font: 16px/1.65 -apple-system, "Segoe UI", system-ui, sans-serif; }
+.layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); max-width: 1180px; margin: 0 auto; }
+nav.toc { position: sticky; top: 0; align-self: start; height: 100vh; overflow-y: auto;
+  padding: 28px 16px 28px 20px; border-right: 1px solid var(--border); font-size: 14px; }
+nav.toc .brand { font-weight: 700; margin-bottom: 14px; }
+nav.toc ol { list-style: none; padding: 0; margin: 0; counter-reset: s; }
+nav.toc li { counter-increment: s; }
+nav.toc a { display: block; padding: 4px 8px; border-radius: 6px; color: var(--muted); text-decoration: none; }
+nav.toc a::before { content: counter(s) ". "; opacity: .6; }
+nav.toc a:hover { background: var(--surface-2); color: var(--text); }
+main { padding: 32px 40px 80px; min-width: 0; }
+header.hero { padding-bottom: 20px; border-bottom: 1px solid var(--border); margin-bottom: 8px; }
+header.hero h1 { font-size: 2.1rem; line-height: 1.2; margin: 0 0 8px; }
+header.hero p { color: var(--muted); margin: 0; max-width: 70ch; }
+section { padding-top: 28px; }
+h2 { font-size: 1.5rem; margin: 18px 0 10px; padding-top: 8px; }
+h3 { font-size: 1.12rem; margin: 22px 0 6px; }
+p, li { max-width: 78ch; }
+a { color: var(--accent); }
+code { font-family: "Cascadia Code", Consolas, monospace; font-size: .88em; background: var(--code-bg);
+  padding: 1px 5px; border-radius: 4px; }
+pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px;
+  overflow-x: auto; font-size: 13.5px; line-height: 1.5; }
+pre code { background: none; padding: 0; }
+.table-wrap { overflow-x: auto; margin: 10px 0 16px; }
+table { border-collapse: collapse; font-size: 14px; min-width: 100%; }
+th, td { border-bottom: 1px solid var(--border); padding: 7px 10px; text-align: left; vertical-align: top; }
+th { background: var(--surface-2); font-weight: 600; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+tr.win td { background: var(--good-soft); font-weight: 600; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 18px; margin: 12px 0; }
+.note { border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 10px 14px; margin: 12px 0; }
+.warn { border-left: 4px solid var(--warn); background: var(--warn-soft); border-radius: 6px; padding: 10px 14px; margin: 12px 0; }
+.good { border-left: 4px solid var(--good); background: var(--good-soft); border-radius: 6px; padding: 10px 14px; margin: 12px 0; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 14px 0; }
+.kpi { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; }
+.kpi .v { font-size: 1.6rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.kpi .l { color: var(--muted); font-size: 13px; }
+.tag { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--surface-2);
+  border: 1px solid var(--border); color: var(--muted); }
+svg.diagram { width: 100%; height: auto; display: block; margin: 8px 0 4px; }
+svg.diagram text { font-family: -apple-system, "Segoe UI", system-ui, sans-serif; fill: var(--text); }
+svg.diagram .box { fill: var(--surface); stroke: var(--border); stroke-width: 1.5; }
+svg.diagram .lbl { font-size: 13px; }
+svg.diagram .sub { font-size: 11px; fill: var(--muted); }
+svg.diagram .lane { font-size: 12px; font-weight: 700; letter-spacing: .04em; }
+svg.diagram .arrow { stroke: var(--muted); stroke-width: 1.5; fill: none; marker-end: url(#ah); }
+details { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px 14px; margin: 8px 0; }
+summary { cursor: pointer; font-weight: 600; }
+.theme-btn { position: fixed; top: 12px; right: 14px; z-index: 5; background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; font-size: 13px; cursor: pointer; }
+@media (max-width: 860px) {
+  .layout { grid-template-columns: 1fr; }
+  nav.toc { position: static; height: auto; border-right: none; border-bottom: 1px solid var(--border); padding: 16px; }
+  nav.toc ol { columns: 2; }
+  main { padding: 20px 16px 60px; }
+  header.hero h1 { font-size: 1.6rem; }
+}
+</style>
+</head>
+<body>
+<button class="theme-btn" id="themeBtn" type="button">Theme</button>
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+  <div class="brand">Clause Search Guide</div>
+  <ol>
+    <li><a href="#what">What we built</a></li>
+    <li><a href="#flow">Start to end flow</a></li>
+    <li><a href="#data">The data (CUAD)</a></li>
+    <li><a href="#vectors">Vectors &amp; embeddings</a></li>
+    <li><a href="#chunking">Chunking</a></li>
+    <li><a href="#store">Vector database</a></li>
+    <li><a href="#search">Search: dense, BM25, hybrid</a></li>
+    <li><a href="#rerank">Reranking</a></li>
+    <li><a href="#gen">Answers with Claude</a></li>
+    <li><a href="#api">CLI &amp; API</a></li>
+    <li><a href="#eval">Evaluation</a></li>
+    <li><a href="#results">Results &amp; decisions</a></li>
+    <li><a href="#code">Code map</a></li>
+    <li><a href="#run">Runbook</a></li>
+    <li><a href="#status">Status &amp; next steps</a></li>
+    <li><a href="#selfcheck">Self-check questions</a></li>
+  </ol>
+</nav>
+
+<main>
+<header class="hero">
+  <h1>Legal Contract Clause Search Engine</h1>
+  <p>The whole project, start to end: how 510 real contracts become searchable clauses, how a question
+  finds the right clause, how Claude answers with citations, and how every design choice was <strong>measured</strong>
+  rather than guessed.</p>
+  <p style="margin-top:8px"><span class="tag">Python 3.13 · uv</span> <span class="tag">Qdrant (local)</span>
+  <span class="tag">fastembed · bge-small</span> <span class="tag">FastAPI · typer</span> <span class="tag">Claude Opus 5.5</span>
+  <span class="tag">Updated 2026-11-18</span></p>
+</header>
+
+<!-- 1 -->
+<section id="what">
+<h2>1. What we built</h2>
+<p>A <strong>search engine for contract clauses</strong>. A user types a question in plain English —
+<em>"can either party end the agreement early?"</em> — optionally narrows it with <strong>contract type</strong>
+and <strong>sign date</strong>, and gets back the exact clauses that answer it, with the contract name and section path
+(e.g. <code>Article VI MISCELLANEOUS &gt; 6.9 Governing Law</code>). Optionally, Claude reads those clauses and writes
+an answer that cites them.</p>
+<p>This is the <strong>retrieval</strong> half of RAG (Retrieval-Augmented Generation), with generation added on top.</p>
+<div class="kpis">
+  <div class="kpi"><div class="v">510</div><div class="l">contracts (CUAD v1)</div></div>
+  <div class="kpi"><div class="v">25</div><div class="l">contract types</div></div>
+  <div class="kpi"><div class="v">82%</div><div class="l">contracts with a sign date</div></div>
+  <div class="kpi"><div class="v">0.505</div><div class="l">hit@1, best config</div></div>
+  <div class="kpi"><div class="v">98.8%</div><div class="l">clauses kept whole</div></div>
+</div>
+</section>
+
+<!-- 2 -->
+<section id="flow">
+<h2>2. Start to end flow</h2>
+<p>The system has four flows. <strong>Ingestion</strong> runs once (offline) to build the index. <strong>Search</strong>
+runs per request. <strong>Generation</strong> is optional on top of search. <strong>Evaluation</strong> runs offline to
+prove how good search is.</p>
+
+<svg class="diagram" viewBox="0 0 960 420" role="img" aria-label="Four flows: ingestion, search, generation, evaluation">
+  <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+    <path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker></defs>
+  <!-- ingestion -->
+  <text x="10" y="24" class="lane" style="fill:var(--d-ingest)">1 · INGESTION (once)</text>
+  <g>
+    <rect class="box" x="10" y="36" width="140" height="56" rx="8"/><text x="80" y="60" text-anchor="middle" class="lbl">Load CUAD</text><text x="80" y="78" text-anchor="middle" class="sub">JSON text + CSV meta</text>
+    <rect class="box" x="170" y="36" width="140" height="56" rx="8"/><text x="240" y="60" text-anchor="middle" class="lbl">Chunk</text><text x="240" y="78" text-anchor="middle" class="sub">clause-aware</text>
+    <rect class="box" x="330" y="36" width="140" height="56" rx="8"/><text x="400" y="60" text-anchor="middle" class="lbl">Embed</text><text x="400" y="78" text-anchor="middle" class="sub">bge-small 384-d</text>
+    <rect class="box" x="490" y="36" width="140" height="56" rx="8"/><text x="560" y="60" text-anchor="middle" class="lbl">BM25 encode</text><text x="560" y="78" text-anchor="middle" class="sub">sparse word weights</text>
+    <rect class="box" x="650" y="36" width="160" height="56" rx="8" style="stroke:var(--d-ingest)"/><text x="730" y="60" text-anchor="middle" class="lbl">Qdrant upsert</text><text x="730" y="78" text-anchor="middle" class="sub">vectors + payload</text>
+    <path class="arrow" d="M150,64 H168"/><path class="arrow" d="M310,64 H328"/><path class="arrow" d="M470,64 H488"/><path class="arrow" d="M630,64 H648"/>
+  </g>
+  <!-- search -->
+  <text x="10" y="134" class="lane" style="fill:var(--d-query)">2 · SEARCH (per request)</text>
+  <g>
+    <rect class="box" x="10" y="146" width="140" height="56" rx="8"/><text x="80" y="170" text-anchor="middle" class="lbl">Question</text><text x="80" y="188" text-anchor="middle" class="sub">+ type / date filters</text>
+    <rect class="box" x="170" y="146" width="140" height="56" rx="8"/><text x="240" y="170" text-anchor="middle" class="lbl">Encode query</text><text x="240" y="188" text-anchor="middle" class="sub">dense + sparse</text>
+    <rect class="box" x="330" y="146" width="140" height="56" rx="8"/><text x="400" y="170" text-anchor="middle" class="lbl">Filtered search</text><text x="400" y="188" text-anchor="middle" class="sub">2 lists, same filter</text>
+    <rect class="box" x="490" y="146" width="140" height="56" rx="8"/><text x="560" y="170" text-anchor="middle" class="lbl">RRF fusion</text><text x="560" y="188" text-anchor="middle" class="sub">merge by rank</text>
+    <rect class="box" x="650" y="146" width="160" height="56" rx="8"/><text x="730" y="170" text-anchor="middle" class="lbl">Rerank (optional)</text><text x="730" y="188" text-anchor="middle" class="sub">cross-encoder top 20</text>
+    <rect class="box" x="830" y="146" width="120" height="56" rx="8" style="stroke:var(--d-query)"/><text x="890" y="170" text-anchor="middle" class="lbl">Top-k clauses</text><text x="890" y="188" text-anchor="middle" class="sub">JSON hits</text>
+    <path class="arrow" d="M150,174 H168"/><path class="arrow" d="M310,174 H328"/><path class="arrow" d="M470,174 H488"/><path class="arrow" d="M630,174 H648"/><path class="arrow" d="M810,174 H828"/>
+    <path class="arrow" d="M730,92 V120 H400 V144" style="stroke-dasharray:4 4"/>
+    <text x="560" y="114" text-anchor="middle" class="sub">reads the index</text>
+  </g>
+  <!-- generation -->
+  <text x="10" y="244" class="lane" style="fill:var(--d-gen)">3 · GENERATION (optional)</text>
+  <g>
+    <rect class="box" x="490" y="256" width="320" height="56" rx="8" style="stroke:var(--d-gen)"/><text x="650" y="280" text-anchor="middle" class="lbl">Claude reads the top clauses as documents</text><text x="650" y="298" text-anchor="middle" class="sub">answer + [n] citations, or "not found in these clauses"</text>
+    <path class="arrow" d="M890,202 V284 H812"/>
+  </g>
+  <!-- eval -->
+  <text x="10" y="344" class="lane" style="fill:var(--d-eval)">4 · EVALUATION (offline)</text>
+  <g>
+    <rect class="box" x="10" y="356" width="200" height="56" rx="8"/><text x="110" y="380" text-anchor="middle" class="lbl">Lawyer highlights</text><text x="110" y="398" text-anchor="middle" class="sub">CUAD gold spans = answer key</text>
+    <rect class="box" x="230" y="356" width="200" height="56" rx="8"/><text x="330" y="380" text-anchor="middle" class="lbl">User-style questions</text><text x="330" y="398" text-anchor="middle" class="sub">10 categories × 2</text>
+    <rect class="box" x="450" y="356" width="200" height="56" rx="8"/><text x="550" y="380" text-anchor="middle" class="lbl">Run search per config</text><text x="550" y="398" text-anchor="middle" class="sub">separate eval index</text>
+    <rect class="box" x="670" y="356" width="200" height="56" rx="8" style="stroke:var(--d-eval)"/><text x="770" y="380" text-anchor="middle" class="lbl">Metrics table</text><text x="770" y="398" text-anchor="middle" class="sub">results/eval_*.csv</text>
+    <path class="arrow" d="M210,384 H228"/><path class="arrow" d="M430,384 H448"/><path class="arrow" d="M650,384 H668"/>
+  </g>
+</svg>
+
+<div class="note"><strong>Start</strong> = <code>uv run lccs ingest</code> builds the index.
+<strong>End</strong> = <code>/search</code> returns ranked clauses (and <code>/answer</code> a cited answer), and
+<code>uv run lccs eval</code> proves how good they are.</div>
+</section>
+
+<!-- 3 -->
+<section id="data">
+<h2>3. The data: CUAD</h2>
+<p><strong>CUAD v1</strong> (Contract Understanding Atticus Dataset) is 510 real commercial contracts from SEC filings,
+where lawyers highlighted 41 kinds of clauses (governing law, non-compete, termination for convenience…).
+Those highlights are what make honest evaluation possible.</p>
+
+<h3>Two files, two jobs</h3>
+<div class="grid2">
+  <div class="card"><strong><code>CUAD_v1.json</code></strong> — the contract <strong>text</strong> and the lawyer highlights.
+  Each highlight has <code>answer_start</code>: the character position where the clause starts in that exact text.</div>
+  <div class="card"><strong><code>master_clauses.csv</code></strong> — one row per contract with <strong>metadata</strong>:
+  agreement date, parties, etc. This feeds our filters.</div>
+</div>
+<p>They are joined by contract name. Raw names differ (spaces, dots, <code>.pdf</code>, trailing spaces), so both sides
+are normalised with <code>make_key()</code>: lower-case letters and digits only. Result: 510/510 matched.</p>
+<div class="note"><strong>Why the JSON text and not the <code>.txt</code> folder?</strong> The gold offsets
+(<code>answer_start</code>) point into the JSON text. If we chunked a different copy of the text, a single extra space
+would shift every offset and the evaluation would silently break. Same text source → offsets line up (Decision D1).</div>
+
+<h3>Metadata we attach to every chunk</h3>
+<div class="table-wrap"><table>
+<tr><th>Field</th><th>Where it comes from</th><th>Notes</th></tr>
+<tr><td><code>contract_type</code></td><td>Keyword rules on the title (<code>CONTRACT_TYPE_RULES</code>)</td><td>Ordered, specific before general (co-branding before service). 25 types; 98% agreement with official CUAD folder labels (D3).</td></tr>
+<tr><td><code>sign_date</code></td><td>CSV "Agreement Date", format <code>%m/%d/%y</code></td><td>416/510 parse; the rest are <code>None</code> (D2). Stored ISO so Qdrant can range-filter it.</td></tr>
+<tr><td><code>parties</code>, <code>title</code>, <code>doc_id</code></td><td>CSV / JSON</td><td>Shown in results; <code>doc_id</code> also filterable.</td></tr>
+<tr><td><code>section_path</code></td><td>The clause chunker</td><td>e.g. <code>Article VI MISCELLANEOUS &gt; 6.9 Governing Law</code></td></tr>
+<tr><td><code>char_start</code>, <code>char_end</code></td><td>The chunker</td><td>Exact slice of the contract text → used for evaluation and highlighting.</td></tr>
+</table></div>
+
+<h3>Why filters, if embeddings already find meaning?</h3>
+<p>Embeddings find <em>what a clause says</em>; they cannot know <em>which contract it's in</em> or <em>when it was signed</em>.
+"Termination clauses in License agreements signed after 2015" is a meaning part (embeddings) plus a hard constraint part
+(filters). Qdrant applies the filter <strong>during</strong> the search, so you always get k matching results when k exist.
+Filters are not reranking: a filter removes candidates; a reranker re-orders them. In a real UI the user may skip filters —
+then search just runs over everything.</p>
+</section>
+
+<!-- 4 -->
+<section id="vectors">
+<h2>4. Vectors &amp; embeddings</h2>
+<p>An <strong>embedding model</strong> turns text into a list of numbers (a vector). Texts with similar meaning land
+close together. We use <strong>BAAI/bge-small-en-v1.5</strong>: 384 numbers per text, runs locally on CPU via
+<strong>fastembed</strong> (ONNX, no PyTorch).</p>
+<pre><code>cosine(a, b) = (a · b) / (|a| × |b|)        # 1 = same direction, 0 = unrelated
+# bge vectors are normalised (|a| = 1), so cosine == dot product -> cheapest to compute</code></pre>
+<ul>
+  <li><strong>Query vs document:</strong> bge uses <code>query_embed()</code> for questions (adds an instruction prefix)
+  and <code>embed()</code> for chunks. Mixing them up quietly lowers quality.</li>
+  <li><strong>Token limit:</strong> bge reads at most 512 tokens, so chunks are capped at 384 (<code>CHUNK_MAX_TOKENS</code>).
+  Tokens are counted with the model's <em>own</em> tokenizer (<code>tokens.py</code>), not characters.</li>
+  <li><strong>Memory:</strong> N × dim × 4 bytes. 32k chunks × 384 × 4 ≈ 49 MB.</li>
+</ul>
+<div class="table-wrap"><table>
+<tr><th>Embedder (<code>EMBEDDER=</code>)</th><th class="num">Dims</th><th>Runs</th><th>Status</th></tr>
+<tr><td><code>bge-small</code> (default)</td><td class="num">384</td><td>Local, free</td><td>Cached in <code>models/</code>, used for all results</td></tr>
+<tr><td><code>bge-base</code></td><td class="num">768</td><td>Local, free</td><td>Needs <code>lccs download-models</code> (blocked on office network)</td></tr>
+<tr><td><code>voyage-law-2</code></td><td class="num">1024</td><td>Voyage API (Anthropic's recommended embedder; legal domain)</td><td>Needs <code>VOYAGE_API_KEY</code></td></tr>
+</table></div>
+<p>Anthropic does not ship an embedding model — that's why Voyage is the "Claude-ecosystem" option.</p>
+</section>
+
+<!-- 5 -->
+<section id="chunking">
+<h2>5. Chunking</h2>
+<p>We don't embed whole contracts (too long, and one vector can't represent 40 clauses). We cut each contract into
+<strong>chunks</strong>; each chunk becomes one point in the vector database. Every chunker returns exact character spans,
+so <code>contract.text[char_start:char_end] == chunk.text</code> always holds (a unit test checks this).</p>
+
+<div class="table-wrap"><table>
+<tr><th>Strategy</th><th>How it cuts</th><th>Good</th><th>Bad for contracts</th></tr>
+<tr><td><code>fixed</code></td><td>Every 384 tokens</td><td>Simple baseline</td><td>Cuts clauses in half (integrity 85%)</td></tr>
+<tr><td><code>sliding</code></td><td>384-token windows overlapping by 64</td><td>Less boundary loss</td><td>Duplicated text, still ignores structure</td></tr>
+<tr><td><code>recursive</code></td><td>Split on <code>\n\n</code> → <code>\n</code> → <code>. </code> → <code>; </code> → <code>, </code> → space until it fits</td><td>Respects paragraphs</td><td>Doesn't know what a heading is</td></tr>
+<tr><td><code>semantic</code></td><td>Embed each sentence; split where the meaning jumps (distance &gt; 85th percentile)</td><td>Topic-aware</td><td>Slowest to build, worst ranking here</td></tr>
+<tr class="win"><td><code>clause</code> (default)</td><td>Split at the contract's own headings</td><td>One chunk ≈ one clause, with its section path</td><td>Needs a fallback for unstructured docs</td></tr>
+</table></div>
+
+<h3>How the clause chunker works (<code>chunking/clause.py</code>)</h3>
+<p>Contracts already come split into clauses by their authors. The heading hierarchy is the contract's "syntax tree"
+— the same idea as AST-based chunking for code.</p>
+<pre><code>ARTICLE VI  MISCELLANEOUS                    -> level 0  (article)
+6.8   Notices. All notices under ...         -> level 2  (6.8 = one dot + 1)
+6.9   Governing Law. This Agreement is ...   -> level 2
+7.    NEW PRODUCTS.                          -> level 1
+7.1   Right of Option. ...                   -> level 2</code></pre>
+<ol>
+  <li><strong>Detect headings</strong> with four regexes: <code>ARTICLE</code>, <code>Section</code>, numbered
+  (<code>6.9</code>, max 2 digits per level and followed by a capital so "30 days" doesn't match), and short ALL-CAPS lines.</li>
+  <li><strong>Split</strong> the text at each heading → one segment per clause.</li>
+  <li><strong>Build the path</strong> with a stack: a new level-2 heading pops everything at level ≥ 2 →
+  <code>Article VI MISCELLANEOUS &gt; 6.9 Governing Law</code>.</li>
+  <li><strong>Merge</strong> heading-only fragments (&lt; 15 tokens, e.g. <code>7. NEW PRODUCTS.</code>) forward into the
+  next segment, taking the next segment's path.</li>
+  <li><strong>Split</strong> oversized clauses (&gt; 384 tokens) recursively; every piece keeps the same path.</li>
+  <li><strong>Fallback:</strong> fewer than 3 headings found → treat as unstructured, use recursive splitting.</li>
+</ol>
+<div class="warn"><strong>Bug we found and fixed:</strong> the short but complete clause <em>"6.9 Governing Law. This Agreement
+is construed according to the laws of Illinois."</em> (30 tokens) was being merged into <em>7.1 Right of Option</em>, so a
+governing-law search returned the wrong section path. Fix: only merge fragments under 15 tokens (headings alone), and a
+regression test (<code>test_short_complete_clause_keeps_its_own_path</code>) now guards it.</div>
+
+<h3>Contextual headers — tried, measured, turned off</h3>
+<p>A popular trick is to prepend <code>"Distributor agreement | Article VI &gt; 6.9 Governing Law"</code> to each chunk
+before embedding. We measured it: it <strong>lowered every metric</strong> (hit@1 0.359 with vs 0.438 without). So
+<code>CONTEXTUAL_HEADERS=false</code>. The section path is still stored and shown — just not embedded. See D5.</p>
+</section>
+
+<!-- 6 -->
+<section id="store">
+<h2>6. Vector database</h2>
+<h3>Qdrant (primary)</h3>
+<p>Runs <strong>embedded</strong> (local mode, a folder at <code>data/qdrant</code>) — no Docker, no server.
+Each chunk is one <strong>point</strong>:</p>
+<pre><code>point id  = uuid5(chunk_id)            # deterministic -> re-ingest overwrites, no duplicates
+vectors   = { "dense":  [384 floats],  # cosine
+              "sparse": {term_id: weight, ...} }   # BM25, Qdrant applies IDF
+payload   = { doc_id, title, contract_type, sign_date, section_path, text, char_start, char_end, ... }</code></pre>
+<p>One collection per (chunker, embedder) combination, e.g. <code>contract_clauses__clause-nohdr__bge-small</code>,
+so experiments never overwrite each other.</p>
+
+<h3>Filters</h3>
+<pre><code>Filter(must=[
+  FieldCondition(key="contract_type", match=MatchAny(any=["License", "Distributor"])),
+  FieldCondition(key="sign_date",     range=DatetimeRange(gte="2015-01-01", lte=None)),
+  FieldCondition(key="doc_id",        match=MatchAny(any=[...])),   # used by eval
+])</code></pre>
+
+<h3>HNSW vs IVF — and what local mode does</h3>
+<div class="grid2">
+  <div class="card"><strong>HNSW</strong> (Qdrant, pgvector): a layered graph of nearest neighbours; search walks the graph
+  from coarse to fine. Knobs: <code>m</code> (links per node, we set 16), <code>ef_construct</code> (128), <code>ef</code> at query time.
+  Approximate but very fast.</div>
+  <div class="card"><strong>IVF</strong> (FAISS, pgvector ivfflat): k-means clusters the vectors into <code>nlist</code>
+  buckets; search only scans the nearest <code>nprobe</code> buckets. Needs training; cheaper memory.</div>
+</div>
+<div class="note">Qdrant's <strong>local mode searches exactly (brute force)</strong> — 100% recall and fast enough for ~30k chunks.
+HNSW settings and payload indexes only take effect on a Qdrant <strong>server</strong> (set <code>QDRANT_URL</code>).
+Local mode also <strong>locks the folder</strong>: stop <code>lccs serve</code> before running <code>lccs ingest</code>.</div>
+
+<h3>Chroma (second adapter)</h3>
+<p>Same <code>VectorStore</code> interface, so switching is one setting (<code>VECTOR_STORE=chroma</code>). Differences you'll
+notice: dense only (no sparse vectors → no hybrid), and dates must be stored as integers (<code>20150101</code>) because
+Chroma's <code>where</code> filter can't range-compare dates. PGVector would add SQL joins with business tables — a stretch goal.</p>
+</section>
+
+<!-- 7 -->
+<section id="search">
+<h2>7. Search: dense, BM25, hybrid</h2>
+<div class="grid2">
+  <div class="card"><strong>Dense</strong> — embeddings. Finds meaning: "end the agreement early" ≈ "terminate for convenience".
+  Misses exact legal terms it hasn't seen much.</div>
+  <div class="card"><strong>Sparse (BM25)</strong> — exact words, weighted. Great for "indemnify", "Illinois", "change of control".
+  Misses paraphrases.</div>
+</div>
+<h3>Our own BM25 encoder (<code>sparse.py</code>)</h3>
+<pre><code>tokenize -> drop stopwords -> naive stem ("agreement" -> "agree") -> term_id = crc32(term)
+document weight = tf × (k1+1) / (tf + k1 × (1 − b + b × len/avg_len))    # k1=1.2, b=0.75
+IDF (rare words count more) is applied by Qdrant: SparseVectorParams(modifier=IDF)</code></pre>
+<h3>Hybrid with Reciprocal Rank Fusion</h3>
+<p>Run both searches (each fetches <code>max(4×k, 40)</code> candidates, both with the same filter), then fuse:</p>
+<pre><code>RRF score(chunk) = Σ over lists  1 / (k + rank in that list)     # k = small constant set by Qdrant</code></pre>
+<p>RRF only uses <strong>positions</strong>, so it doesn't matter that cosine scores and BM25 scores live on different scales.
+A chunk ranked well by both wins. This was the single biggest improvement we measured (+32% hit@1 over dense, D4).</p>
+<p><code>max_per_contract</code> adds diversity: over-fetch, then keep at most N chunks from the same contract.</p>
+</section>
+
+<!-- 8 -->
+<section id="rerank">
+<h2>8. Reranking</h2>
+<p>Retrieval models embed the question and the chunk <em>separately</em> (a bi-encoder) — fast, but they never "see" both
+together. A <strong>cross-encoder</strong> reads <em>(question, chunk)</em> as one input and outputs a relevance score —
+much more accurate, but too slow to run on 30k chunks. So: retrieve 20 candidates cheaply, rerank those 20 precisely,
+keep the top k.</p>
+<p>Model: <code>Xenova/ms-marco-MiniLM-L-6-v2</code> via fastembed. If it isn't downloaded, <code>get_reranker()</code>
+logs a warning and search continues without it. <strong>Not measured yet</strong> — needs <code>lccs download-models</code>
+on a network that allows huggingface.co.</p>
+</section>
+
+<!-- 9 -->
+<section id="gen">
+<h2>9. Answers with Claude</h2>
+<p><code>POST /answer</code> (or <code>lccs answer "..."</code>) first runs the same search, then sends the top clauses to
+<strong>Claude Opus 5.5</strong> (<code>claude-opus-5-5</code>) as <strong>document blocks with citations enabled</strong>.</p>
+<ul>
+  <li>System prompt: answer only from the given clauses, cite them, and say so plainly when the answer isn't there.</li>
+  <li>Claude's citations are mapped back to <code>[1]</code>, <code>[2]</code> markers that point at specific hits
+  (contract, section path, text).</li>
+  <li><code>CLAUDE_EFFORT=medium</code> controls how much thinking Claude spends; server-side fallback is enabled.</li>
+  <li>Errors (no key, API down) return HTTP 503 — search keeps working.</li>
+</ul>
+<div class="note">Generation quality depends on retrieval: if the right clause isn't in the top k, Claude can't cite it.
+That's why we spent the effort on measuring retrieval first. Needs <code>ANTHROPIC_API_KEY</code> in <code>.env</code>.</div>
+</section>
+
+<!-- 10 -->
+<section id="api">
+<h2>10. CLI &amp; API</h2>
+<h3>CLI: <code>uv run lccs …</code> (<code>cli.py</code>, typer)</h3>
+<div class="table-wrap"><table>
+<tr><th>Command</th><th>What it does</th></tr>
+<tr><td><code>ingest</code></td><td>Load → chunk → embed → upsert. Options <code>--chunker</code>, <code>--embedder</code>, <code>--store</code>, <code>--limit</code>, <code>--headers/--no-headers</code></td></tr>
+<tr><td><code>search "question"</code></td><td><code>-t</code> type, <code>--after</code>/<code>--before</code> dates, <code>-k</code>, <code>--mode</code>, <code>--rerank/--no-rerank</code>, <code>--per-contract</code></td></tr>
+<tr><td><code>answer "question"</code></td><td>Search + Claude cited answer</td></tr>
+<tr><td><code>serve</code></td><td>Starts the FastAPI app on <code>http://127.0.0.1:8000</code></td></tr>
+<tr><td><code>eval</code></td><td><code>--limit</code> (default 50 contracts), <code>--stage</code> chunkers|search|embedders|stores, <code>--k</code></td></tr>
+<tr><td><code>stats</code></td><td>Which collections exist and how many chunks each has</td></tr>
+<tr><td><code>download-models</code></td><td>Fetch reranker and bge-base into <code>models/</code></td></tr>
+</table></div>
+<h3>API (<code>api.py</code>, FastAPI)</h3>
+<div class="table-wrap"><table>
+<tr><th>Endpoint</th><th>Purpose</th></tr>
+<tr><td><code>GET /health</code></td><td>Is the index loaded, how many chunks</td></tr>
+<tr><td><code>GET /contract-types</code></td><td>The 25 types, for a dropdown</td></tr>
+<tr><td><code>POST /search</code></td><td>Body = <code>SearchRequest</code> → list of <code>SearchHit</code></td></tr>
+<tr><td><code>POST /answer</code></td><td>Same body → <code>AnswerResponse</code> (answer + citations)</td></tr>
+</table></div>
+<pre><code>POST /search
+{ "query": "can either party end the agreement early?",
+  "contract_types": ["License"], "signed_after": "2015-01-01",
+  "top_k": 5, "mode": "hybrid", "max_per_contract": 1 }</code></pre>
+<p><strong>Swagger</strong> at <code>/docs</code> is FastAPI's free, auto-generated page: it reads the pydantic models and
+lets you try every endpoint in the browser — no frontend needed for a POC. The <code>Retriever</code> (model + index)
+is loaded once at startup via a <em>lifespan</em> handler, not on every request.</p>
+</section>
+
+<!-- 11 -->
+<section id="eval">
+<h2>11. Evaluation</h2>
+<p>The question: <em>"for a real user question, is the right clause near the top?"</em> CUAD gives us the answer key —
+the lawyers' highlights.</p>
+<h3>Method (<code>eval/runner.py</code>)</h3>
+<ol>
+  <li>Pick a fixed random sample of contracts (seed 42; default 50, results so far use 20).</li>
+  <li>Build a <strong>separate</strong> index in <code>data/qdrant_eval</code> per configuration (never touches the main index; reused on re-runs).</li>
+  <li>For 10 clause categories (Governing Law, Non-Compete, Exclusivity, Termination for Convenience, Change of Control,
+  Anti-Assignment, Cap on Liability, Audit Rights, Insurance, Renewal Term) ask 2 questions phrased like a user
+  would — <strong>not copied from the contract</strong>.</li>
+  <li>A returned chunk is <strong>relevant</strong> if its <code>[char_start, char_end]</code> overlaps a lawyer highlight
+  for that category in that contract.</li>
+</ol>
+<p>20 contracts → 96 (contract, category) pairs that have a highlight → 192 questions per configuration.</p>
+
+<h3>Metrics (<code>eval/metrics.py</code>, unit-tested)</h3>
+<div class="table-wrap"><table>
+<tr><th>Metric</th><th>Meaning</th><th>Tests</th></tr>
+<tr><td>hit@1 / @3 / @5</td><td>Share of questions where a correct chunk is in the top 1 / 3 / 5 (searching inside the right contract)</td><td>Chunking + embeddings + ranking</td></tr>
+<tr><td>MRR</td><td>Average of 1 / rank of the first correct chunk (rank 1 → 1.0, rank 2 → 0.5 …)</td><td>How high the first hit is</td></tr>
+<tr><td>nDCG@10</td><td>Rewards all correct chunks, more when they're higher</td><td>Whole ranking</td></tr>
+<tr><td>corpus P@10</td><td>Search <em>all</em> sample contracts; share of the top 10 that are correct</td><td>Ranking across many documents</td></tr>
+<tr><td>clause integrity</td><td>Share of highlighted clauses that fit inside one chunk</td><td>Chunking quality alone</td></tr>
+<tr><td>filter violations</td><td>Hits that break the type/date filter — must be 0</td><td>Filter correctness</td></tr>
+<tr><td>latency p50 / p95</td><td>Query time in ms</td><td>Speed</td></tr>
+</table></div>
+<div class="warn"><strong>Honest caveats:</strong> 20-contract sample (re-run with 50 to confirm); runs happened on battery
+and under memory pressure, so latency numbers are not reliable; the overlap rule slightly favours bigger chunks.</div>
+</section>
+
+<!-- 12 -->
+<section id="results">
+<h2>12. Results &amp; decisions</h2>
+<h3>Stage 1 — Chunkers (dense search, with headers unless noted)</h3>
+<div class="table-wrap"><table>
+<tr><th>Chunker</th><th class="num">hit@1</th><th class="num">hit@5</th><th class="num">MRR</th><th class="num">corpus P@10</th><th class="num">integrity</th><th class="num">chunks</th></tr>
+<tr><td>fixed</td><td class="num">0.422</td><td class="num">0.797</td><td class="num">0.576</td><td class="num">0.275</td><td class="num">0.853</td><td class="num">596</td></tr>
+<tr><td>sliding</td><td class="num">0.406</td><td class="num">0.812</td><td class="num">0.574</td><td class="num">0.290</td><td class="num">0.955</td><td class="num">710</td></tr>
+<tr><td>recursive</td><td class="num">0.401</td><td class="num">0.776</td><td class="num">0.557</td><td class="num">0.280</td><td class="num">0.981</td><td class="num">879</td></tr>
+<tr><td>semantic</td><td class="num">0.370</td><td class="num">0.693</td><td class="num">0.507</td><td class="num">0.260</td><td class="num">0.979</td><td class="num">1135</td></tr>
+<tr><td>clause + headers</td><td class="num">0.359</td><td class="num">0.729</td><td class="num">0.514</td><td class="num">0.285</td><td class="num">0.988</td><td class="num">1211</td></tr>
+<tr class="win"><td>clause, no headers</td><td class="num">0.438</td><td class="num">0.745</td><td class="num">0.567</td><td class="num">0.320</td><td class="num">0.988</td><td class="num">1211</td></tr>
+</table></div>
+<p>Fixed and sliding look strong on hit@5 partly because their chunks are about 2× bigger: a big chunk overlaps the answer
+more easily, but returns ~380 tokens with the clause buried inside — and fixed cuts 15% of clauses in two.</p>
+
+<h3>Stage 2 — Search mode (clause chunker, no headers)</h3>
+<div class="table-wrap"><table>
+<tr><th>Mode</th><th class="num">hit@1</th><th class="num">hit@5</th><th class="num">MRR</th><th class="num">corpus P@10</th></tr>
+<tr><td>dense</td><td class="num">0.438</td><td class="num">0.745</td><td class="num">0.567</td><td class="num">0.320</td></tr>
+<tr><td>sparse (BM25)</td><td class="num">0.328</td><td class="num">0.688</td><td class="num">0.479</td><td class="num">0.250</td></tr>
+<tr class="win"><td>hybrid (RRF)</td><td class="num">0.505</td><td class="num">0.786</td><td class="num">0.627</td><td class="num">0.335</td></tr>
+</table></div>
+<div class="good">From the first setup (dense + headers, hit@1 0.359) to the chosen one (hybrid, no headers, 0.505):
+<strong>+41%</strong>, found by measuring. Filter violations: <strong>0</strong> in every mode.</div>
+
+<h3>Decision log (full text in <code>docs/DECISIONS.md</code>)</h3>
+<div class="table-wrap"><table>
+<tr><th>#</th><th>Decision</th><th>Why</th></tr>
+<tr><td>D1</td><td>Text from <code>CUAD_v1.json</code>, metadata from CSV, joined by <code>make_key</code></td><td>Gold offsets point into the JSON text; 510/510 matches</td></tr>
+<tr><td>D2</td><td>Sign date = CSV agreement date, <code>%m/%d/%y</code></td><td>82% parse; the rest <code>None</code></td></tr>
+<tr><td>D3</td><td>Contract type = ordered keyword rules on the title</td><td>Filename suffix gave 253 types; rules give 25 with 98% agreement</td></tr>
+<tr><td>D4</td><td>Hybrid search (dense + BM25, RRF)</td><td>Best on every quality metric; ~30 ms extra</td></tr>
+<tr><td>D5</td><td>Clause chunker, contextual headers off</td><td>Best hit@1 and P@10, 98.8% integrity; headers hurt</td></tr>
+</table></div>
+</section>
+
+<!-- 13 -->
+<section id="code">
+<h2>13. Code map</h2>
+<p>Everything lives in <code>src/legal_contract_clause_search/</code>. The pattern throughout is
+<strong>small interfaces + swappable adapters</strong> (<code>Chunker</code>, embedder, <code>VectorStore</code>), so an
+experiment is a config change and the evaluator can loop over combinations.</p>
+<div class="table-wrap"><table>
+<tr><th>File</th><th>Role</th></tr>
+<tr><td><code>config.py</code></td><td>All settings (pydantic-settings), overridable in <code>.env</code></td></tr>
+<tr><td><code>model.py</code></td><td><code>Contract</code>, <code>Chunk</code>, <code>SearchFilters</code>, <code>SearchRequest</code>, <code>SearchHit</code>, <code>Citation</code>, <code>AnswerResponse</code></td></tr>
+<tr><td><code>loaders/cuad.py</code></td><td>Read JSON + CSV, join, parse type/date/parties → 510 <code>Contract</code>s (written by you)</td></tr>
+<tr><td><code>tokens.py</code></td><td>Token counting/offsets with the bge tokenizer</td></tr>
+<tr><td><code>chunking/</code></td><td><code>base.py</code> helpers + <code>fixed</code>, <code>recursive</code>, <code>semantic</code>, <code>clause</code>; <code>get_chunker()</code></td></tr>
+<tr><td><code>embeddings.py</code></td><td>fastembed (bge) and Voyage embedders; <code>get_embedder()</code></td></tr>
+<tr><td><code>model_cache.py</code></td><td>Checks <code>models/</code> before trying to download</td></tr>
+<tr><td><code>sparse.py</code></td><td>BM25 encoder</td></tr>
+<tr><td><code>vectorstore/</code></td><td><code>qdrant_store.py</code> (primary), <code>chroma_store.py</code>, <code>get_store()</code></td></tr>
+<tr><td><code>ingest.py</code></td><td>Pipeline: load → chunk → embed → BM25 → upsert; collection naming</td></tr>
+<tr><td><code>index_meta.py</code></td><td>Saves BM25 average length etc. in <code>data/index_meta.json</code></td></tr>
+<tr><td><code>retrieval.py</code></td><td><code>Retriever.search()</code>: modes, rerank, per-contract limit</td></tr>
+<tr><td><code>rerank.py</code></td><td>Cross-encoder reranker</td></tr>
+<tr><td><code>generation.py</code></td><td>Claude call with document citations (streamed)</td></tr>
+<tr><td><code>api.py</code> / <code>cli.py</code></td><td>FastAPI app / typer CLI</td></tr>
+<tr><td><code>eval/</code></td><td><code>goldset.py</code> (questions + gold spans), <code>metrics.py</code>, <code>runner.py</code></td></tr>
+<tr><td><code>tests/</code></td><td>24 tests: chunking, metrics, BM25, Qdrant filters (in-memory)</td></tr>
+<tr><td><code>notebooks/</code></td><td><code>00_python_primer.py</code>, <code>01_vector_math.py</code></td></tr>
+</table></div>
+</section>
+
+<!-- 14 -->
+<section id="run">
+<h2>14. Runbook — from zero to working</h2>
+<pre><code># 0. once: dependencies (and models/ must contain bge-small)
+uv sync
+
+# 1. tests
+uv run pytest
+
+# 2. build the full index (plugged in, ~15 min; creates contract_clauses__clause-nohdr__bge-small)
+uv run lccs ingest
+uv run lccs stats
+
+# 3. search from the terminal
+uv run lccs search "can either party end the agreement early?" --type License --after 2015-01-01
+
+# 4. API + Swagger  (stop it before re-running ingest: local Qdrant locks the folder)
+uv run lccs serve            # open http://localhost:8000/docs
+
+# 5. Claude answers (needs ANTHROPIC_API_KEY in .env)
+uv run lccs answer "Which law governs the distributor agreements?"
+
+# 6. evaluation
+uv run lccs eval --limit 20 --stage search
+uv run lccs eval             # all stages, 50 contracts</code></pre>
+<details><summary>Common problems</summary>
+<ul>
+  <li><strong>"Collection … not found"</strong> — run <code>uv run lccs ingest</code> (the name includes chunker, headers and embedder).</li>
+  <li><strong>Qdrant "already accessed by another instance"</strong> — another process (serve, eval) has the folder open; stop it.</li>
+  <li><strong><code>CERTIFICATE_VERIFY_FAILED</code></strong> on model download — the office network blocks huggingface.co; use another network.</li>
+  <li><strong>Embedding is very slow / process killed</strong> — laptop on battery or low memory; plug in, close apps, run in your own terminal.</li>
+  <li><strong>Can't open contract files on Windows</strong> — enable long paths (<code>LongPathsEnabled=1</code>).</li>
+</ul></details>
+</section>
+
+<!-- 15 -->
+<section id="status">
+<h2>15. Status &amp; next steps</h2>
+<div class="table-wrap"><table>
+<tr><th>Item</th><th>Status</th></tr>
+<tr><td>Loader, chunkers, embeddings, Qdrant + Chroma, hybrid, API, CLI, Claude generation, eval, 24 tests</td><td>✅ Built</td></tr>
+<tr><td>Chunker and search-mode decisions (D4, D5)</td><td>✅ Measured and recorded</td></tr>
+<tr><td>Full 510-contract index (no headers)</td><td>✅ 32,131 chunks, avg 172 tokens</td></tr>
+<tr><td>Reranker, bge-base</td><td>⏳ <code>lccs download-models</code> off the office network, then eval</td></tr>
+<tr><td>voyage-law-2</td><td>⏳ Needs <code>VOYAGE_API_KEY</code></td></tr>
+<tr><td>Confirm numbers on 50 contracts</td><td>⏳ <code>uv run lccs eval</code> when the laptop is free</td></tr>
+<tr><td>Ideas</td><td>Section-path-only header; headers with bigger models; Qdrant server for real HNSW tuning; evaluate answer faithfulness; PDF ingestion; Streamlit UI; PGVector</td></tr>
+</table></div>
+</section>
+
+<!-- 16 -->
+<section id="selfcheck">
+<h2>16. Self-check questions</h2>
+<p>If you can answer these without looking, you can rebuild the project alone.</p>
+<details><summary>Why must chunk text come from the same source as the gold spans?</summary>
+<p>Gold <code>answer_start</code> is a character offset into the JSON text. A different copy shifts offsets, so overlaps are wrong and the metrics lie.</p></details>
+<details><summary>If vectors are normalised, which similarity is cheapest, and why is it equal to cosine?</summary>
+<p>Dot product. Cosine divides the dot product by the two lengths; with length 1 that division does nothing.</p></details>
+<details><summary>What's the difference between a filter and a reranker?</summary>
+<p>A filter removes candidates by metadata (hard yes/no). A reranker re-orders the remaining candidates by relevance.</p></details>
+<details><summary>Why does hybrid beat both dense and BM25?</summary>
+<p>They fail on different questions — dense misses rare exact terms, BM25 misses paraphrases. RRF rewards chunks either one ranks well, recovering both kinds of misses.</p></details>
+<details><summary>Why can RRF fuse cosine and BM25 scores that are on different scales?</summary>
+<p>It ignores the scores and only uses ranks: 1 / (k + rank).</p></details>
+<details><summary>Why can fixed-size chunking look good on hit@5 yet still be the worse choice?</summary>
+<p>Bigger chunks overlap the answer more easily (the metric rewards size), but they cut 15% of clauses in half and bury the clause in ~380 tokens of other text.</p></details>
+<details><summary>Why was the "6.9 Governing Law" clause getting the wrong section path?</summary>
+<p>It was short (30 tokens) and got merged forward into section 7.1. Only heading-only fragments under 15 tokens should merge.</p></details>
+<details><summary>Why can't you run <code>lccs ingest</code> while <code>lccs serve</code> is running?</summary>
+<p>Qdrant local mode locks its folder to one process. Use a Qdrant server to allow both.</p></details>
+<details><summary>How much memory for 50k chunks × 1024-d float32 vectors?</summary>
+<p>50,000 × 1024 × 4 bytes ≈ 205 MB.</p></details>
+</section>
+</main>
+</div>
+<script>
+(function () {
+  var btn = document.getElementById('themeBtn'), root = document.documentElement;
+  try { var saved = localStorage.getItem('lccs-theme'); if (saved) root.setAttribute('data-theme', saved); } catch (e) {}
+  btn.addEventListener('click', function () {
+    var cur = root.getAttribute('data-theme') ||
+      (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    var next = cur === 'dark' ? 'light' : 'dark';
+    root.setAttribute('data-theme', next);
+    try { localStorage.setItem('lccs-theme', next); } catch (e) {}
+  });
+})();
+</script>
+</body>
+</html>

@@ -30,8 +30,8 @@ def build_where(f: SearchFilters) -> dict | None:
     conds: list[dict] = []
     if f.contract_types:
         conds.append({"contract_type": {"$in": f.contract_types}})
-    if f.signed_after:
-        conds.append({"sign_date_int": {"$gte": _date_int(f.signed_after.isoformat())}})
+    if f.signed_after:      # same "could be in range" rule as Qdrant (see qdrant_store.build_filter)
+        conds.append({"sign_date_end_int": {"$gte": _date_int(f.signed_after.isoformat())}})
     if f.signed_before:
         conds.append({"sign_date_int": {"$lte": _date_int(f.signed_before.isoformat())}})
     if f.doc_ids:
@@ -74,6 +74,7 @@ class ChromaStore(VectorStore):
                 p = chunk_payload(c)
                 p.pop("text")                                   # stored as the document instead
                 p["sign_date_int"] = _date_int(p["sign_date"])
+                p["sign_date_end_int"] = _date_int(p["sign_date_end"])
                 metas.append({k: v for k, v in p.items() if v is not None})   # Chroma rejects None
             col.upsert(ids=[c.point_id for c in batch], embeddings=dense[i:i + batch_size].tolist(),
                        documents=[c.text for c in batch], metadatas=metas)

@@ -19,6 +19,7 @@ the heading hierarchy is the document's syntax tree.
 """
 
 import re
+from collections import Counter
 from dataclasses import dataclass
 
 from legal_contract_clause_search.chunking.base import Chunker, Span, split_recursive
@@ -32,6 +33,14 @@ _NUMBERED = re.compile(r"^[ \t]*(\d{1,2}(?:\.\d{1,2}){0,3})[.)]?[ \t]+(?=[A-Z\"(
 _CAPS = re.compile(r"^[ \t]*([A-Z][A-Z0-9&,'\-/() ]{3,70})[ \t]*$")
 
 _MIN_HEADINGS = 3     # fewer than this -> treat the document as unstructured
+
+# ALL-CAPS lines that are cover-page / signature / redaction boilerplate, not section titles.
+_CAPS_BOILERPLATE = ("CONFIDENTIAL", "EXECUTION COPY", "EXECUTION VERSION", "IN WITNESS WHEREOF",
+                     "MULTIPLIED BY", "BETWEEN", "BY AND BETWEEN", "AND", "SIGNATURE PAGE")
+_CAPS_REPEAT = 3      # the same ALL-CAPS line 3+ times in one contract = running page header/footer
+# Words allowed in lower case inside a heading title ("Limitation of Liability", "Term and termination").
+_TITLE_SMALL = {"a", "an", "and", "or", "of", "the", "to", "for", "in", "on", "by", "with", "as", "at",
+                "from", "under", "upon", "its", "their", "this", "non"}
 
 
 @dataclass
@@ -48,22 +57,65 @@ def _short_title(rest: str) -> str:
     return title[:60]
 
 
+def _looks_like_title(title: str) -> bool:
+    """'Governing Law' / 'Right of Option' -> True;  'Except as otherwise set forth in this' -> False.
+
+    A title has at most one lower-case content word; a sentence has many.
+    """
+    words = re.findall(r"[A-Za-z][A-Za-z'\-]*", title)
+    lower = [w for w in words if w[0].islower() and w.lower() not in _TITLE_SMALL]
+    return len(lower) <= 1
+
+
+def _ends_mid_sentence(line: str) -> bool:
+    """True if the line breaks off mid-sentence, so the NEXT line is its continuation, e.g.
+    '... the Licensee shall be bound as to the' + '3 Months after notice the term ends'."""
+    line = line.rstrip()
+    return bool(line) and (line[-1].isalpha() or line.endswith(","))
+
+
+def _is_boilerplate_caps(text: str) -> bool:
+    t = re.sub(r"\s+", " ", text).strip(" .:")
+    return any(t == b or t.startswith(b + " ") for b in _CAPS_BOILERPLATE)
+
+
 def find_headings(text: str) -> list[_Heading]:
+    """Heading lines, with three guards against lines that only LOOK like headings (review issue #4):
+
+    1. A numbered line right after a line that stops mid-sentence is a wrapped sentence, not a heading.
+    2. A numbered clause without a real title ('3.1 Except as otherwise ...') still starts a new
+       clause, but is labelled by its number only ('3.1'), not by the first words of the sentence.
+    3. ALL-CAPS boilerplate ('CONFIDENTIAL', 'EXECUTION VERSION', 'IN WITNESS WHEREOF') and running
+       page headers (the same caps line 3+ times) are not headings.
+    """
+    lines = text.splitlines(keepends=True)
+    caps_counts = Counter(re.sub(r"\s+", " ", ln).strip() for ln in lines if _CAPS.match(ln.rstrip("\r\n")))
     headings = []
     pos = 0
-    for line in text.splitlines(keepends=True):
+    prev_line, prev_was_heading = "", False
+    for line in lines:
         stripped = line.rstrip("\r\n")
+        found: _Heading | None = None
         if m := _ARTICLE.match(stripped):
             label = f"Article {m.group(1)} {_short_title(m.group(2))}".strip()
-            headings.append(_Heading(pos, 0, label))
+            found = _Heading(pos, 0, label)
         elif m := _SECTION.match(stripped):
             num = m.group(1)
-            headings.append(_Heading(pos, num.count(".") + 1, f"Section {num} {_short_title(m.group(2))}".strip()))
+            found = _Heading(pos, num.count(".") + 1, f"Section {num} {_short_title(m.group(2))}".strip())
         elif m := _NUMBERED.match(stripped):
-            num = m.group(1)
-            headings.append(_Heading(pos, num.count(".") + 1, f"{num} {_short_title(m.group(2))}".strip()))
+            if not (_ends_mid_sentence(prev_line) and not prev_was_heading):          # guard 1
+                num, title = m.group(1), _short_title(m.group(2))
+                label = f"{num} {title}" if _looks_like_title(title) else num        # guard 2
+                found = _Heading(pos, num.count(".") + 1, label)
         elif (m := _CAPS.match(stripped)) and sum(c.isalpha() for c in m.group(1)) >= 4:
-            headings.append(_Heading(pos, 1, re.sub(r"\s+", " ", m.group(1)).strip()[:60]))
+            caps = re.sub(r"\s+", " ", m.group(1)).strip()
+            if not _is_boilerplate_caps(caps) and caps_counts[re.sub(r"\s+", " ", stripped).strip()] < _CAPS_REPEAT:
+                found = _Heading(pos, 1, caps[:60])                                  # guard 3
+        if found:
+            headings.append(found)
+        # a blank line resets it; a heading-ONLY line ("11.0  Termination") may end without punctuation,
+        # but a heading followed by body text on the same line can still wrap mid-sentence
+        prev_line, prev_was_heading = stripped, found is not None and len(stripped.strip()) <= 60
         pos += len(line)
     return headings
 

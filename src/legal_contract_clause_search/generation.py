@@ -87,11 +87,14 @@ def _parse_answer(response, hits: list[SearchHit]) -> tuple[str, list[Citation]]
     return "".join(parts).strip(), citations
 
 
-def answer(question: str, hits: list[SearchHit], settings: Settings) -> AnswerResponse:
+def answer(question: str, hits: list[SearchHit], settings: Settings,
+           no_match_reason: str | None = None) -> AnswerResponse:
     """Ask Claude to answer `question` using only the retrieved clauses in `hits`."""
     if not hits:
-        return AnswerResponse(answer="No clauses matched the query and filters, so there is nothing to answer from.",
-                              citations=[], hits=[], model=settings.claude_model)
+        # Nothing relevant retrieved -> don't call the model at all: it can't hallucinate from nothing.
+        msg = "No matching clause was found, so there is nothing to answer from."
+        return AnswerResponse(answer=f"{msg} {no_match_reason or ''}".strip(), citations=[], hits=[],
+                              model=settings.claude_model, no_match=True)
 
     content = [_document(i, h) for i, h in enumerate(hits, 1)] + [{"type": "text", "text": question}]
     extra = {"betas": ["server-side-fallback-2026-07-01"], "fallbacks": "default"} if settings.claude_fallback else {}

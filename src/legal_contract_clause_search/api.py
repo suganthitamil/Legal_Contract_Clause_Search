@@ -14,11 +14,11 @@ from fastapi import FastAPI, HTTPException
 
 from legal_contract_clause_search.config import Settings
 from legal_contract_clause_search.generation import GenerationError, answer
-from legal_contract_clause_search.loaders.cuad import CONTRACT_TYPE_RULES
+from legal_contract_clause_search.loaders.cuad import contract_type_labels
 from legal_contract_clause_search.model import (
     AnswerResponse,
-    SearchHit,
     SearchRequest,
+    SearchResponse,
 )
 from legal_contract_clause_search.model_cache import ModelNotAvailableError
 from legal_contract_clause_search.retrieval import Retriever
@@ -57,28 +57,32 @@ def health() -> dict:
         "embedder": r.embedder.name,
         "default_search_mode": r.resolve_mode(None),
         "rerank_available": r.reranker is not None,
+        "min_rerank_score": settings.min_rerank_score,
         "generation_model": settings.claude_model,
     }
 
 
 @app.get("/contract-types")
 def contract_types() -> list[str]:
-    return sorted({label for _, label in CONTRACT_TYPE_RULES} | {"Other"})
+    return contract_type_labels()
 
 
 @app.post("/search")
-def search(req: SearchRequest) -> list[SearchHit]:
+def search(req: SearchRequest) -> SearchResponse:
+    """Ranked clauses. `no_match: true` + `reason` = nothing relevant was found (a real answer,
+    not an error). `excluded_undated` = contracts a date filter left out for having no date."""
     try:
-        return _retriever().search(req)
+        return _retriever().query(req)
     except (CollectionMissingError, ModelNotAvailableError) as e:
         raise HTTPException(status_code=503, detail=str(e))
 
 
 @app.post("/answer")
 def answer_question(req: SearchRequest) -> AnswerResponse:
-    hits = search(req)          # top_k clauses become the documents Claude answers from
+    res = search(req)           # top_k clauses become the documents Claude answers from
     try:
-        return answer(req.query, hits, settings)
+        out = answer(req.query, res.hits, settings, no_match_reason=res.reason)
     except GenerationError as e:
         raise HTTPException(status_code=503, detail=str(e))
+    return out.model_copy(update={"excluded_undated": res.excluded_undated})
 
